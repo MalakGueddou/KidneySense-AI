@@ -28,7 +28,7 @@ import { INITIAL_PATIENTS } from './utils/kidneyEngine';
 import { analyzeLabPanel } from './services/diagnosisApi';
 import { clearSession, loadSavedSession } from './services/authApi';
 
-const STORAGE_KEY = 'kidneysense_patients_v6';
+const STORAGE_KEY = 'kidneysense_patients_v7';
 const APPOINTMENTS_KEY = 'kidneysense_appointments_v1';
 const DIALYSIS_KEY = 'kidneysense_dialysis_v2';
 const DIALYSIS_CHECKLIST_KEY = 'kidneysense_dialysis_checklist_v1';
@@ -131,11 +131,14 @@ function loadInitialPatients(): PatientRecord[] {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return INITIAL_PATIENTS;
     const parsed = JSON.parse(raw) as PatientRecord[];
+    const sampleInputs = parsed?.[0]?.assessments?.[0]?.inputs;
     if (
       Array.isArray(parsed) &&
       parsed.length > 0 &&
       parsed[0].assessments?.length > 0 &&
-      parsed[0].assessments[0].patientQuestionsToAsk?.length > 0
+      typeof sampleInputs?.sg === 'number' &&
+      typeof sampleInputs?.hemo === 'number' &&
+      sampleInputs?.htn !== undefined
     ) {
       return parsed;
     }
