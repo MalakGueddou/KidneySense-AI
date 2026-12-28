@@ -1,0 +1,40 @@
+{
+  "model_name": "Baseline (LogisticRegression)",
+  "target": "esrd",
+  "features": [
+    "age",
+    "gender",
+    "egfr",
+    "acr_mg_g",
+    "dm",
+    "hf",
+    "cvd",
+    "htn"
+  ],
+  "train_size": 28430,
+  "test_size": 7108,
+  "metrics": {
+    "accuracy": 0.9060213843556556,
+    "precision": 0.1335978835978836,
+    "recall": 0.8859649122807017,
+    "f1": 0.23218390804597702,
+    "roc_auc": 0.9542602932839677
+  },
+  "comparison": {
+    "Baseline (LogisticRegression)": {
+      "accuracy": 0.9060213843556556,
+      "precision": 0.1335978835978836,
+      "recall": 0.8859649122807017,
+      "f1": 0.23218390804597702,
+      "roc_auc": 0.9542602932839677
+    },
+    "Random Forest": {
+      "accuracy": 0.9787563308947664,
+      "precision": 0.39664804469273746,
+      "recall": 0.6228070175438597,
+      "f1": 0.48464163822525597,
+      "roc_auc": 0.9499107003998415
+    }
+  },
+  "scientific_note": "Classification binaire sur l'événement ESRD observé (dataset clean_kfre.csv). Ne remplace pas une analyse de survie avec censure (time_years) ni le risque concurrent de décès (death = 26.58 %). Les probabilités issues d'un modèle class_weight='balanced' sont indicatives pour le dépistage du risque."
+}
