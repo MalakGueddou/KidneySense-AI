@@ -15,17 +15,49 @@ export interface DoctorModelSummary {
 }
 
 /**
- * Patient Portal endpoint: runs a single primary model for clear, simple patient guidance.
+ * Exact 24-feature UCI CKD payload sent to Python (FastAPI / Flask) backend models.
+ */
+export function toUci24Payload(inputs: LabInputs) {
+  return {
+    age: inputs.age,
+    bp: inputs.bloodPressure,
+    sg: inputs.sg,
+    al: inputs.al,
+    su: inputs.su,
+    rbc: inputs.rbc,
+    pc: inputs.pc,
+    pcc: inputs.pcc,
+    ba: inputs.ba,
+    bgr: inputs.bloodGlucose,
+    bu: inputs.urea,
+    sc: inputs.creatinine,
+    sod: inputs.sod,
+    pot: inputs.pot,
+    hemo: inputs.hemo,
+    pcv: inputs.pcv,
+    wc: inputs.wc,
+    rc: inputs.rc,
+    htn: inputs.htn,
+    dm: inputs.dm,
+    cad: inputs.cad,
+    appet: inputs.appet,
+    pe: inputs.pe,
+    ane: inputs.ane,
+  };
+}
+
+/**
+ * Patient Portal endpoint: runs ONE primary model (Gradient Boosting locally)
+ * using the 24 features entered by the patient to give a clear CKD / No CKD result.
  * Expected backend route: POST `${API_BASE_URL}/api/predict/patient`
- * Request body: LabInputs JSON
- * Response body: PredictionResult JSON (or merge into local explainability helper)
+ * Request body: { ...inputs, features24: toUci24Payload(inputs) }
  */
 export async function analyzePatientPanel(inputs: LabInputs): Promise<PredictionResult> {
   if (API_BASE_URL) {
     const res = await fetch(`${API_BASE_URL}/api/predict/patient`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(inputs),
+      body: JSON.stringify({ ...inputs, features24: toUci24Payload(inputs) }),
     });
     if (!res.ok) {
       throw new Error(`Patient prediction request failed (${res.status})`);
@@ -42,9 +74,10 @@ export async function analyzePatientPanel(inputs: LabInputs): Promise<Prediction
 export const analyzeLabPanel = analyzePatientPanel;
 
 /**
- * Doctor Portal endpoint: evaluates all three models side-by-side for a given lab panel.
+ * Doctor Portal endpoint: runs ALL THREE models side-by-side on the exact 24 features
+ * submitted by the patient.
  * Expected backend route: POST `${API_BASE_URL}/api/predict/doctor`
- * Request body: LabInputs JSON
+ * Request body: { ...inputs, features24: toUci24Payload(inputs) }
  * Response body: Array<{ slot: 'Model 1' | 'Model 2' | 'Model 3'; id: AIModelId; prediction: PredictionResult }>
  */
 export async function analyzeDoctorModels(inputs: LabInputs): Promise<DoctorModelSummary[]> {
@@ -52,7 +85,7 @@ export async function analyzeDoctorModels(inputs: LabInputs): Promise<DoctorMode
     const res = await fetch(`${API_BASE_URL}/api/predict/doctor`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(inputs),
+      body: JSON.stringify({ ...inputs, features24: toUci24Payload(inputs) }),
     });
     if (!res.ok) {
       throw new Error(`Doctor multi-model request failed (${res.status})`);
