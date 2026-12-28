@@ -64,6 +64,298 @@ export const PROJECT_DATASETS = [
   },
 ];
 
+export type UciFeatureGroup = 'vitals' | 'urine' | 'blood' | 'history';
+
+export interface UciFeatureMeta {
+  key: keyof LabInputs;
+  uciCode: string;
+  label: string;
+  patientLabel: string;
+  unit?: string;
+  group: UciFeatureGroup;
+  kind: 'number' | 'select';
+  inputMode?: 'numeric' | 'decimal';
+  placeholder?: string;
+  normalHint?: string;
+  options?: Array<{ value: string; label: string }>;
+}
+
+export const UCI_24_GROUPS: Array<{ id: UciFeatureGroup; title: string; count: number }> = [
+  { id: 'vitals', title: 'Basic Info & Vitals', count: 2 },
+  { id: 'urine', title: 'Urine Tests', count: 7 },
+  { id: 'blood', title: 'Blood Tests', count: 9 },
+  { id: 'history', title: 'Medical History & Symptoms', count: 6 },
+];
+
+/** Exact 24 canonical UCI Chronic Kidney Disease features */
+export const UCI_24_FEATURES: UciFeatureMeta[] = [
+  // 1-2: Basic Info & Vitals
+  { key: 'age', uciCode: 'age', label: 'Age', patientLabel: 'Age', unit: 'years', group: 'vitals', kind: 'number', inputMode: 'numeric', placeholder: 'e.g. 48', normalHint: '18 – 110' },
+  { key: 'bloodPressure', uciCode: 'bp', label: 'Blood Pressure (Systolic)', patientLabel: 'Blood Pressure', unit: 'mmHg', group: 'vitals', kind: 'number', inputMode: 'numeric', placeholder: 'e.g. 120', normalHint: '90 – 119' },
+
+  // 3-9: Urine Tests
+  {
+    key: 'sg',
+    uciCode: 'sg',
+    label: 'Specific Gravity',
+    patientLabel: 'Urine Concentration (SG)',
+    group: 'urine',
+    kind: 'select',
+    normalHint: '1.015 – 1.025',
+    options: [
+      { value: '1.005', label: '1.005' },
+      { value: '1.010', label: '1.010' },
+      { value: '1.015', label: '1.015' },
+      { value: '1.020', label: '1.020' },
+      { value: '1.025', label: '1.025' },
+    ],
+  },
+  {
+    key: 'al',
+    uciCode: 'al',
+    label: 'Urine Albumin',
+    patientLabel: 'Urine Albumin (Protein)',
+    unit: '0–5',
+    group: 'urine',
+    kind: 'select',
+    normalHint: '0 (none)',
+    options: [
+      { value: '0', label: '0 (None)' },
+      { value: '1', label: '1 (Trace / Low)' },
+      { value: '2', label: '2 (Moderate)' },
+      { value: '3', label: '3 (High)' },
+      { value: '4', label: '4 (Very high)' },
+      { value: '5', label: '5 (Severe)' },
+    ],
+  },
+  {
+    key: 'su',
+    uciCode: 'su',
+    label: 'Urine Sugar',
+    patientLabel: 'Urine Sugar',
+    unit: '0–5',
+    group: 'urine',
+    kind: 'select',
+    normalHint: '0 (none)',
+    options: [
+      { value: '0', label: '0 (None)' },
+      { value: '1', label: '1' },
+      { value: '2', label: '2' },
+      { value: '3', label: '3' },
+      { value: '4', label: '4' },
+      { value: '5', label: '5' },
+    ],
+  },
+  {
+    key: 'rbc',
+    uciCode: 'rbc',
+    label: 'Red Blood Cells (Urine)',
+    patientLabel: 'Red Blood Cells in Urine',
+    group: 'urine',
+    kind: 'select',
+    normalHint: 'Normal',
+    options: [
+      { value: 'normal', label: 'Normal' },
+      { value: 'abnormal', label: 'Abnormal' },
+    ],
+  },
+  {
+    key: 'pc',
+    uciCode: 'pc',
+    label: 'Pus Cell',
+    patientLabel: 'White Cells in Urine (Pus Cell)',
+    group: 'urine',
+    kind: 'select',
+    normalHint: 'Normal',
+    options: [
+      { value: 'normal', label: 'Normal' },
+      { value: 'abnormal', label: 'Abnormal' },
+    ],
+  },
+  {
+    key: 'pcc',
+    uciCode: 'pcc',
+    label: 'Pus Cell Clumps',
+    patientLabel: 'Pus Cell Clumps',
+    group: 'urine',
+    kind: 'select',
+    normalHint: 'Not present',
+    options: [
+      { value: 'notpresent', label: 'Not present' },
+      { value: 'present', label: 'Present' },
+    ],
+  },
+  {
+    key: 'ba',
+    uciCode: 'ba',
+    label: 'Bacteria',
+    patientLabel: 'Bacteria in Urine',
+    group: 'urine',
+    kind: 'select',
+    normalHint: 'Not present',
+    options: [
+      { value: 'notpresent', label: 'Not present' },
+      { value: 'present', label: 'Present' },
+    ],
+  },
+
+  // 10-18: Blood Tests
+  { key: 'bloodGlucose', uciCode: 'bgr', label: 'Blood Glucose Random', patientLabel: 'Blood Sugar (Random)', unit: 'mg/dL', group: 'blood', kind: 'number', inputMode: 'decimal', placeholder: 'e.g. 98', normalHint: '70 – 140' },
+  { key: 'urea', uciCode: 'bu', label: 'Blood Urea', patientLabel: 'Blood Urea', unit: 'mg/dL', group: 'blood', kind: 'number', inputMode: 'decimal', placeholder: 'e.g. 28', normalHint: '15 – 42' },
+  { key: 'creatinine', uciCode: 'sc', label: 'Serum Creatinine', patientLabel: 'Creatinine', unit: 'mg/dL', group: 'blood', kind: 'number', inputMode: 'decimal', placeholder: 'e.g. 0.90', normalHint: '0.6 – 1.2' },
+  { key: 'sod', uciCode: 'sod', label: 'Sodium', patientLabel: 'Sodium', unit: 'mEq/L', group: 'blood', kind: 'number', inputMode: 'decimal', placeholder: 'e.g. 139', normalHint: '135 – 145' },
+  { key: 'pot', uciCode: 'pot', label: 'Potassium', patientLabel: 'Potassium', unit: 'mEq/L', group: 'blood', kind: 'number', inputMode: 'decimal', placeholder: 'e.g. 4.2', normalHint: '3.5 – 5.0' },
+  { key: 'hemo', uciCode: 'hemo', label: 'Hemoglobin', patientLabel: 'Hemoglobin', unit: 'g/dL', group: 'blood', kind: 'number', inputMode: 'decimal', placeholder: 'e.g. 14.2', normalHint: '12.0 – 17.0' },
+  { key: 'pcv', uciCode: 'pcv', label: 'Packed Cell Volume', patientLabel: 'Hematocrit (PCV)', unit: '%', group: 'blood', kind: 'number', inputMode: 'decimal', placeholder: 'e.g. 42', normalHint: '36 – 50' },
+  { key: 'wc', uciCode: 'wc', label: 'White Blood Cell Count', patientLabel: 'White Blood Cells', unit: 'cells/cumm', group: 'blood', kind: 'number', inputMode: 'numeric', placeholder: 'e.g. 7400', normalHint: '4000 – 11000' },
+  { key: 'rc', uciCode: 'rc', label: 'Red Blood Cell Count', patientLabel: 'Red Blood Cells', unit: 'millions/cmm', group: 'blood', kind: 'number', inputMode: 'decimal', placeholder: 'e.g. 4.9', normalHint: '4.2 – 5.9' },
+
+  // 19-24: Medical History & Symptoms
+  {
+    key: 'htn',
+    uciCode: 'htn',
+    label: 'Hypertension',
+    patientLabel: 'High Blood Pressure History',
+    group: 'history',
+    kind: 'select',
+    normalHint: 'No',
+    options: [
+      { value: 'no', label: 'No' },
+      { value: 'yes', label: 'Yes' },
+    ],
+  },
+  {
+    key: 'dm',
+    uciCode: 'dm',
+    label: 'Diabetes Mellitus',
+    patientLabel: 'Diabetes',
+    group: 'history',
+    kind: 'select',
+    normalHint: 'No',
+    options: [
+      { value: 'no', label: 'No' },
+      { value: 'yes', label: 'Yes' },
+    ],
+  },
+  {
+    key: 'cad',
+    uciCode: 'cad',
+    label: 'Coronary Artery Disease',
+    patientLabel: 'Heart Disease',
+    group: 'history',
+    kind: 'select',
+    normalHint: 'No',
+    options: [
+      { value: 'no', label: 'No' },
+      { value: 'yes', label: 'Yes' },
+    ],
+  },
+  {
+    key: 'appet',
+    uciCode: 'appet',
+    label: 'Appetite',
+    patientLabel: 'Appetite',
+    group: 'history',
+    kind: 'select',
+    normalHint: 'Good',
+    options: [
+      { value: 'good', label: 'Good' },
+      { value: 'poor', label: 'Poor' },
+    ],
+  },
+  {
+    key: 'pe',
+    uciCode: 'pe',
+    label: 'Pedal Edema',
+    patientLabel: 'Foot or Ankle Swelling',
+    group: 'history',
+    kind: 'select',
+    normalHint: 'No',
+    options: [
+      { value: 'no', label: 'No' },
+      { value: 'yes', label: 'Yes' },
+    ],
+  },
+  {
+    key: 'ane',
+    uciCode: 'ane',
+    label: 'Anemia',
+    patientLabel: 'Anemia',
+    group: 'history',
+    kind: 'select',
+    normalHint: 'No',
+    options: [
+      { value: 'no', label: 'No' },
+      { value: 'yes', label: 'Yes' },
+    ],
+  },
+];
+
+export function urineAlbuminToAcr(al: number): number {
+  if (al <= 0) return 10;
+  if (al === 1) return 45;
+  if (al === 2) return 140;
+  if (al === 3) return 290;
+  if (al === 4) return 460;
+  return 680;
+}
+
+export function acrToUrineAlbumin(acr: number): number {
+  if (acr < 30) return 0;
+  if (acr < 100) return 1;
+  if (acr < 250) return 2;
+  if (acr < 380) return 3;
+  if (acr < 550) return 4;
+  return 5;
+}
+
+export function estimateSerumAlbumin(al: number): number {
+  return Number(Math.max(2.3, 4.35 - al * 0.34).toFixed(1));
+}
+
+function hydrateLabInputs(
+  partial: Partial<LabInputs> & Pick<LabInputs, 'creatinine' | 'urea' | 'bloodPressure' | 'bloodGlucose' | 'age' | 'sex'>
+): LabInputs {
+  const acr = partial.acr ?? 0;
+  const al = partial.al ?? acrToUrineAlbumin(acr);
+  const severity =
+    partial.creatinine >= 2.1 || acr >= 300 || al >= 3
+      ? 2
+      : partial.creatinine >= 1.3 || acr >= 30 || al >= 1
+        ? 1
+        : 0;
+
+  return {
+    age: partial.age,
+    bloodPressure: partial.bloodPressure,
+    sg: partial.sg ?? (severity === 2 ? 1.010 : severity === 1 ? 1.015 : 1.020),
+    al,
+    su: partial.su ?? (partial.bloodGlucose >= 180 ? 2 : partial.bloodGlucose >= 145 ? 1 : 0),
+    rbc: partial.rbc ?? (severity === 2 ? 'abnormal' : 'normal'),
+    pc: partial.pc ?? (severity === 2 ? 'abnormal' : 'normal'),
+    pcc: partial.pcc ?? 'notpresent',
+    ba: partial.ba ?? 'notpresent',
+    bloodGlucose: partial.bloodGlucose,
+    urea: partial.urea,
+    creatinine: partial.creatinine,
+    sod: partial.sod ?? (severity === 2 ? 132 : severity === 1 ? 136 : 140),
+    pot: partial.pot ?? (severity === 2 ? 5.3 : severity === 1 ? 4.6 : 4.2),
+    hemo: partial.hemo ?? (severity === 2 ? 10.1 : severity === 1 ? 12.6 : 14.3),
+    pcv: partial.pcv ?? (severity === 2 ? 31 : severity === 1 ? 38 : 43),
+    wc: partial.wc ?? (severity === 2 ? 10400 : severity === 1 ? 8400 : 7200),
+    rc: partial.rc ?? (severity === 2 ? 3.5 : severity === 1 ? 4.4 : 5.0),
+    htn: partial.htn ?? (partial.bloodPressure >= 138 ? 'yes' : 'no'),
+    dm: partial.dm ?? (partial.bloodGlucose >= 140 ? 'yes' : 'no'),
+    cad: partial.cad ?? (severity === 2 && partial.age >= 64 ? 'yes' : 'no'),
+    appet: partial.appet ?? (severity === 2 ? 'poor' : 'good'),
+    pe: partial.pe ?? (severity === 2 ? 'yes' : 'no'),
+    ane: partial.ane ?? (severity === 2 ? 'yes' : 'no'),
+    albumin: partial.albumin ?? estimateSerumAlbumin(al),
+    acr: partial.acr ?? urineAlbuminToAcr(al),
+    sex: partial.sex,
+  };
+}
+
 export const LAB_PRESETS: Array<{
   label: string;
   description: string;
@@ -71,45 +363,102 @@ export const LAB_PRESETS: Array<{
 }> = [
   {
     label: 'Healthy Example',
-    description: 'Normal baseline (G1 A1)',
-    inputs: {
-      creatinine: 0.85,
+    description: 'Normal baseline (No CKD)',
+    inputs: hydrateLabInputs({
+      age: 34,
+      bloodPressure: 118,
+      sg: 1.020,
+      al: 0,
+      su: 0,
+      rbc: 'normal',
+      pc: 'normal',
+      pcc: 'notpresent',
+      ba: 'notpresent',
+      bloodGlucose: 92,
       urea: 26,
+      creatinine: 0.85,
+      sod: 140,
+      pot: 4.1,
+      hemo: 14.2,
+      pcv: 43,
+      wc: 6900,
+      rc: 4.9,
+      htn: 'no',
+      dm: 'no',
+      cad: 'no',
+      appet: 'good',
+      pe: 'no',
+      ane: 'no',
       albumin: 4.3,
       acr: 12,
-      bloodPressure: 118,
-      bloodGlucose: 92,
-      age: 34,
       sex: 'Female',
-    },
+    }),
   },
   {
     label: 'Early Strain',
-    description: 'Moderate risk (G3a A2 · KFRE eligible)',
-    inputs: {
-      creatinine: 1.48,
+    description: 'Borderline profile (Possible CKD)',
+    inputs: hydrateLabInputs({
+      age: 58,
+      bloodPressure: 142,
+      sg: 1.015,
+      al: 1,
+      su: 0,
+      rbc: 'normal',
+      pc: 'normal',
+      pcc: 'notpresent',
+      ba: 'notpresent',
+      bloodGlucose: 138,
       urea: 48,
+      creatinine: 1.48,
+      sod: 136,
+      pot: 4.7,
+      hemo: 12.4,
+      pcv: 37,
+      wc: 8600,
+      rc: 4.3,
+      htn: 'yes',
+      dm: 'no',
+      cad: 'no',
+      appet: 'good',
+      pe: 'no',
+      ane: 'no',
       albumin: 3.5,
       acr: 85,
-      bloodPressure: 142,
-      bloodGlucose: 138,
-      age: 58,
       sex: 'Male',
-    },
+    }),
   },
   {
     label: 'High Risk',
-    description: 'Advanced risk (G3b A3 · KFRE eligible)',
-    inputs: {
-      creatinine: 2.58,
+    description: 'Advanced profile (Likely CKD)',
+    inputs: hydrateLabInputs({
+      age: 66,
+      bloodPressure: 164,
+      sg: 1.010,
+      al: 4,
+      su: 2,
+      rbc: 'abnormal',
+      pc: 'abnormal',
+      pcc: 'present',
+      ba: 'notpresent',
+      bloodGlucose: 196,
       urea: 78,
+      creatinine: 2.58,
+      sod: 131,
+      pot: 5.5,
+      hemo: 9.8,
+      pcv: 30,
+      wc: 10900,
+      rc: 3.4,
+      htn: 'yes',
+      dm: 'yes',
+      cad: 'yes',
+      appet: 'poor',
+      pe: 'yes',
+      ane: 'yes',
       albumin: 2.9,
       acr: 420,
-      bloodPressure: 164,
-      bloodGlucose: 196,
-      age: 66,
       sex: 'Male',
-    },
+    }),
   },
 ];
 
@@ -473,6 +822,35 @@ export function runKidneyPrediction(
         ? 0.45
         : 0;
 
+  // Additional UCI 24-feature signals (urine microscopy, electrolytes, hematology, comorbidities)
+  const urineAbnCount =
+    (inputs.sg <= 1.010 ? 1.2 : inputs.sg === 1.015 ? 0.35 : -0.15) +
+    (inputs.al >= 3 ? 1.35 : inputs.al >= 1 ? 0.55 : -0.18) +
+    (inputs.su >= 2 ? 0.65 : inputs.su === 1 ? 0.28 : 0) +
+    (inputs.rbc === 'abnormal' ? 0.72 : 0) +
+    (inputs.pc === 'abnormal' ? 0.55 : 0) +
+    (inputs.pcc === 'present' ? 0.5 : 0) +
+    (inputs.ba === 'present' ? 0.38 : 0);
+
+  const hemoElecSignal =
+    clamp((13.2 - inputs.hemo) / 2.6, -0.5, 1.5) * 0.72 +
+    clamp((40 - inputs.pcv) / 8, -0.4, 1.4) * 0.55 +
+    clamp((136 - inputs.sod) / 6, -0.35, 1.2) * 0.35 +
+    clamp((inputs.pot - 4.7) / 0.8, -0.25, 1.2) * 0.42 +
+    clamp((inputs.wc - 9500) / 3500, -0.15, 1.0) * 0.22 +
+    clamp((4.3 - inputs.rc) / 0.9, -0.35, 1.3) * 0.48;
+
+  const historySignal =
+    (inputs.htn === 'yes' ? 0.65 : 0) +
+    (inputs.dm === 'yes' ? 0.68 : 0) +
+    (inputs.cad === 'yes' ? 0.38 : 0) +
+    (inputs.appet === 'poor' ? 0.45 : 0) +
+    (inputs.pe === 'yes' ? 0.58 : 0) +
+    (inputs.ane === 'yes' ? 0.62 : 0);
+
+  const modelUciMultiplier =
+    model === 'Logistic Regression' ? 0.52 : model === 'Random Forest' ? 0.64 : 0.72;
+
   const z =
     w.intercept +
     contribEgfr +
@@ -483,7 +861,8 @@ export function runKidneyPrediction(
     contribUrea +
     contribGluc +
     contribAge +
-    interactionBonus;
+    interactionBonus +
+    (urineAbnCount * 0.42 + hemoElecSignal * 0.55 + historySignal * 0.46) * modelUciMultiplier;
 
   const prob = sigmoid(z);
   const riskProbability = Math.round(clamp(prob * 100, 3, 98));
@@ -589,8 +968,29 @@ export function runKidneyPrediction(
   if (inputs.bloodGlucose >= 126) {
     drivers.push(`Hyperglycemic risk factor (${Math.round(inputs.bloodGlucose)} mg/dL)`);
   }
+  if (inputs.hemo < 11.5) {
+    drivers.push(`Low hemoglobin (${inputs.hemo.toFixed(1)} g/dL)`);
+  }
+  if (inputs.pot > 5.0) {
+    drivers.push(`Elevated potassium (${inputs.pot.toFixed(1)} mEq/L)`);
+  }
+  if (inputs.sod < 135) {
+    drivers.push(`Low serum sodium (${Math.round(inputs.sod)} mEq/L)`);
+  }
+  if (inputs.al >= 1) {
+    drivers.push(`Urine albumin dipstick ${inputs.al}/5`);
+  }
+  if (inputs.rbc === 'abnormal' || inputs.pc === 'abnormal' || inputs.pcc === 'present' || inputs.ba === 'present') {
+    drivers.push('Abnormal urine microscopy finding');
+  }
+  if (inputs.pe === 'yes') {
+    drivers.push('Pedal edema reported');
+  }
+  if (inputs.ane === 'yes') {
+    drivers.push('Anemia history noted');
+  }
   if (drivers.length === 0) {
-    drivers.push('All core renal, albuminuria, and vascular markers within KDIGO targets');
+    drivers.push('All 24 renal, urine, hematology, and clinical markers within target ranges');
   }
 
   const summary =
@@ -611,10 +1011,10 @@ export function runKidneyPrediction(
 
   const patientHeadline =
     riskLevel === 'Low Risk'
-      ? 'No signs of kidney disease detected'
+      ? 'No signs of CKD detected'
       : riskLevel === 'Moderate Risk'
-        ? 'Possible early signs of kidney disease'
-        : 'Strong signs of possible kidney disease';
+        ? 'Possible early signs of CKD'
+        : 'Strong signs of CKD detected';
 
   const patientExplanation =
     riskLevel === 'Low Risk'
@@ -717,12 +1117,12 @@ function buildAssessmentHistory(
   entries: Array<{
     date: string;
     model: AIModelId;
-    inputs: LabInputs;
+    inputs: Partial<LabInputs> & Pick<LabInputs, 'creatinine' | 'urea' | 'bloodPressure' | 'bloodGlucose' | 'age' | 'sex'>;
   }>
 ): PredictionResult[] {
   return entries
     .map((entry, idx) => {
-      const pred = runKidneyPrediction(entry.inputs, entry.model, new Date(entry.date));
+      const pred = runKidneyPrediction(hydrateLabInputs(entry.inputs), entry.model, new Date(entry.date));
       return {
         ...pred,
         id: `hist-${idx}-${entry.date}`,
