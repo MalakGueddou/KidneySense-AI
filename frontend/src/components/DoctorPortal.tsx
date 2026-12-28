@@ -14,10 +14,15 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Calendar, CheckCircle2, Save, Users } from 'lucide-react';
+import { Calendar, CheckCircle2, ChevronDown, ChevronUp, Save, Users } from 'lucide-react';
 import type { FollowUpStatus, PatientRecord, PredictionResult, RiskLevel, SHAPContribution } from '../types';
-import { getRiskStyle, hasThreeMonthPersistence } from '../utils/kidneyEngine';
-import { analyzeDoctorModels } from '../services/diagnosisApi';
+import {
+  UCI_24_FEATURES,
+  UCI_24_GROUPS,
+  getRiskStyle,
+  hasThreeMonthPersistence,
+} from '../utils/kidneyEngine';
+import { analyzeDoctorModels, type DoctorModelSummary } from '../services/diagnosisApi';
 
 interface DoctorPortalProps {
   patients: PatientRecord[];
@@ -88,6 +93,8 @@ export function DoctorPortal({
   const [nextVisit, setNextVisit] = useState('2027-01-28');
   const [saveToast, setSaveToast] = useState<string | null>(null);
   const [unifiedAssessment, setUnifiedAssessment] = useState<PredictionResult | null>(null);
+  const [modelResults, setModelResults] = useState<DoctorModelSummary[]>([]);
+  const [showAll24Inputs, setShowAll24Inputs] = useState(false);
 
   const filteredPatients = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -117,12 +124,13 @@ export function DoctorPortal({
       ? selectedPatient.assessments[selectedPatient.assessments.length - 2]
       : latest;
 
-  // Compute one single unified assessment behind the scenes
+  // Run all three models on the exact 24 values submitted by the patient
   useEffect(() => {
     let active = true;
     analyzeDoctorModels(latest.inputs)
       .then((res) => {
         if (!active) return;
+        setModelResults(res);
         setUnifiedAssessment(
           combineAssessments(
             latest,
@@ -131,7 +139,10 @@ export function DoctorPortal({
         );
       })
       .catch(() => {
-        if (active) setUnifiedAssessment(latest);
+        if (active) {
+          setModelResults([]);
+          setUnifiedAssessment(latest);
+        }
       });
     return () => {
       active = false;
@@ -209,6 +220,18 @@ export function DoctorPortal({
           }). Timely nephrology review and nephroprotective adjustment are indicated.`;
 
   const deltaEgfr = latest.egfr - previous.egfr;
+
+  const modelConsensusLabel = useMemo(() => {
+    if (modelResults.length === 0) return 'Evaluating...';
+    const counts = { low: 0, mod: 0, high: 0 };
+    modelResults.forEach((m) => {
+      if (m.prediction.riskLevel === 'High Risk') counts.high += 1;
+      else if (m.prediction.riskLevel === 'Moderate Risk') counts.mod += 1;
+      else counts.low += 1;
+    });
+    const top = Math.max(counts.low, counts.mod, counts.high);
+    return `${top} of ${modelResults.length} models agree`;
+  }, [modelResults]);
 
   return (
     <main className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10 pb-16 pt-3 animate-nephro-in">
@@ -381,6 +404,114 @@ export function DoctorPortal({
                 </ul>
               </div>
             </div>
+          </div>
+
+          {/* Three-Model CKD Assessment — runs all 3 models on the patient's exact 24 inputs */}
+          <div className="nephro-card overflow-hidden">
+            <div className="px-6 py-4 border-b border-[#EAEFF1] flex flex-wrap items-baseline justify-between gap-2">
+              <div>
+                <h3 className="text-[15px] font-semibold text-[#1A242D]">
+                  Three-Model Assessment
+                </h3>
+                <p className="text-xs text-[#6B7782] mt-0.5">
+                  Computed from the 24 lab values submitted by {selectedPatient.name}
+                </p>
+              </div>
+              <span className="text-xs font-medium text-[#1E4E68] tabular-nums">
+                {modelConsensusLabel}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[#EAEFF1]">
+              {modelResults.map((entry) => {
+                const st = getRiskStyle(entry.prediction.riskLevel);
+                const ckdVerdict =
+                  entry.prediction.riskLevel === 'Low Risk'
+                    ? 'No CKD'
+                    : entry.prediction.riskLevel === 'Moderate Risk'
+                      ? 'Possible CKD'
+                      : 'CKD Positive';
+                return (
+                  <div key={entry.id} className="px-6 py-5">
+                    <div className="text-xs font-medium text-[#5C6873]">{entry.id}</div>
+                    <div className="flex items-baseline justify-between gap-2 mt-2">
+                      <span className={`text-base font-semibold ${st.text}`}>
+                        {ckdVerdict}
+                      </span>
+                      <span className="text-2xl font-semibold text-[#1A242D] tabular-nums leading-none">
+                        {entry.prediction.riskProbability}%
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-[#7D8994] mt-2 tabular-nums">
+                      eGFR {entry.prediction.egfr} · Stage {entry.prediction.stage}
+                      {entry.prediction.albuminuriaStage !== 'N/A'
+                        ? `/${entry.prediction.albuminuriaStage}`
+                        : ''}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Collapsible 24 Patient-Submitted Lab Inputs */}
+          <div className="bg-white border border-[#E2E7EB] rounded-xl overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setShowAll24Inputs((v) => !v)}
+              className="w-full px-6 py-4 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-[#FAFBFB] transition-colors"
+            >
+              <div>
+                <span className="text-[15px] font-semibold text-[#1A242D] block">
+                  Patient-Submitted Inputs (24)
+                </span>
+                <span className="text-xs text-[#6B7782] mt-0.5 block">
+                  Exact values recorded on {latest.displayDate} used by all three models
+                </span>
+              </div>
+              <span className="text-[#6A7682] shrink-0">
+                {showAll24Inputs ? (
+                  <ChevronUp className="w-4 h-4" />
+                ) : (
+                  <ChevronDown className="w-4 h-4" />
+                )}
+              </span>
+            </button>
+
+            {showAll24Inputs && (
+              <div className="border-t border-[#EAEFF1] divide-y divide-[#EAEFF1]">
+                {UCI_24_GROUPS.map((group) => {
+                  const fields = UCI_24_FEATURES.filter((f) => f.group === group.id);
+                  return (
+                    <div key={group.id} className="px-6 py-4">
+                      <div className="text-xs font-semibold text-[#1E4E68] mb-3">
+                        {group.title}
+                      </div>
+                      <dl className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-3">
+                        {fields.map((meta) => {
+                          const rawVal = latest.inputs[meta.key];
+                          const displayVal =
+                            meta.key === 'sg' && typeof rawVal === 'number'
+                              ? rawVal.toFixed(3)
+                              : String(rawVal);
+                          return (
+                            <div key={meta.key}>
+                              <dt className="text-[11px] text-[#6B7782]">
+                                {meta.label}
+                                {meta.unit ? ` (${meta.unit})` : ''}
+                              </dt>
+                              <dd className="text-sm font-semibold text-[#1A242D] tabular-nums mt-0.5 capitalize">
+                                {displayVal}
+                              </dd>
+                            </div>
+                          );
+                        })}
+                      </dl>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {/* 2- & 5-Year Progression Risk Estimate — shown ONLY when clinically eligible */}
