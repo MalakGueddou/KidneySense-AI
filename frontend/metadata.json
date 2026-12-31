@@ -1,6 +1,0 @@
-{
-  "name": "NephroCare",
-  "description": "Modern clinical web application for AI-assisted kidney disease detection, eGFR monitoring, and physician follow-up.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}
