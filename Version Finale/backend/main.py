@@ -591,7 +591,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="KidneySense AI Backend",
     description="Three trained kidney prediction models with authentication and persistence",
-    version="3.3.0",
+    version="3.4.0",
     lifespan=lifespan,
 )
 
@@ -914,7 +914,7 @@ def encode_model1_categories(values):
 
 
 # =====================================================
-# AUTH ROUTES (AVEC SÉCURISATION DOCTOR ID)
+# AUTH ROUTES (WITH DOCTOR AUTHORIZATION ID)
 # =====================================================
 
 @app.post("/api/auth/register", status_code=201)
@@ -1482,6 +1482,193 @@ def update_appointment_status_route(
 
 
 # =====================================================
+# DIALYSIS SESSIONS (STAGE 5 / ESRD PATIENTS & DOCTORS)
+# =====================================================
+
+def _format_dialysis_row(row_dict: dict) -> dict:
+    duration_min = row_dict.get("duration_minutes") or 0
+    return {
+        "id": str(row_dict["id"]),
+        "patientId": str(row_dict["patient_id"]),
+        "patientName": row_dict.get("patient_name") or f"Patient #{row_dict['patient_id']}",
+        "date": str(row_dict["session_at"])[:10],
+        "modality": row_dict.get("modality") or "Hemodialysis",
+        "durationHours": round(duration_min / 60.0, 1),
+        "preWeightKg": float(row_dict.get("pre_weight_kg") or 0.0),
+        "postWeightKg": float(row_dict.get("post_weight_kg") or 0.0),
+        "bloodPressure": int(row_dict.get("blood_pressure") or 120),
+        "feeling": row_dict.get("feeling") or "Good",
+        "notes": row_dict.get("notes") or "",
+    }
+
+
+@app.get("/api/dialysis/sessions")
+def list_dialysis_sessions(current_user=Depends(get_current_user)):
+    role = current_user["role"]
+
+    if role == "patient":
+        patient = get_authenticated_patient(current_user)
+        all_assessments = get_patient_assessments(patient["id"])
+
+        with get_connection() as connection:
+            rows = connection.execute(
+                """
+                SELECT d.*, p.full_name AS patient_name
+                FROM dialysis_sessions d
+                JOIN patients p ON p.id = d.patient_id
+                WHERE d.patient_id = ?
+                ORDER BY d.session_at DESC, d.id DESC
+                """,
+                (patient["id"],),
+            ).fetchall()
+
+        dialysis_info = get_patient_dialysis_status(all_assessments, len(rows))
+        if not dialysis_info["needs_dialysis"]:
+            raise HTTPException(
+                status_code=403,
+                detail="Dialysis log is enabled for Stage G5 / ESRD patients.",
+            )
+
+        return {
+            "needs_dialysis": True,
+            "ckd_stage": dialysis_info["ckd_stage"],
+            "sessions": [_format_dialysis_row(dict(r)) for r in rows],
+            "patients": [
+                {
+                    "id": str(patient["id"]),
+                    "name": patient["full_name"],
+                    "ckd_stage": dialysis_info["ckd_stage"],
+                    "needs_dialysis": True,
+                }
+            ],
+        }
+
+    if role == "doctor":
+        with get_connection() as connection:
+            session_rows = connection.execute(
+                """
+                SELECT d.*, p.full_name AS patient_name
+                FROM dialysis_sessions d
+                JOIN patients p ON p.id = d.patient_id
+                ORDER BY d.session_at DESC, d.id DESC
+                """
+            ).fetchall()
+
+            patient_rows = connection.execute(
+                "SELECT id, full_name FROM patients ORDER BY full_name ASC"
+            ).fetchall()
+
+            eligible_patients = []
+            for p_row in patient_rows:
+                p_dict = dict(p_row)
+                pid = p_dict["id"]
+                p_assessments = get_patient_assessments(pid)
+                p_sessions = sum(1 for s in session_rows if s["patient_id"] == pid)
+                d_info = get_patient_dialysis_status(p_assessments, p_sessions)
+                eligible_patients.append({
+                    "id": str(pid),
+                    "name": p_dict["full_name"],
+                    "ckd_stage": d_info["ckd_stage"],
+                    "needs_dialysis": d_info["needs_dialysis"],
+                })
+
+        eligible_patients.sort(key=lambda x: (not x["needs_dialysis"], x["name"]))
+
+        return {
+            "needs_dialysis": True,
+            "ckd_stage": None,
+            "sessions": [_format_dialysis_row(dict(r)) for r in session_rows],
+            "patients": eligible_patients,
+        }
+
+    raise HTTPException(status_code=403, detail="Unauthorized role.")
+
+
+@app.post("/api/dialysis/sessions", status_code=201)
+def create_dialysis_session_route(
+    payload: DialysisSessionCreate,
+    current_user=Depends(get_current_user),
+):
+    role = current_user["role"]
+
+    if role == "patient":
+        patient = get_authenticated_patient(current_user)
+        target_patient_id = patient["id"]
+        target_patient_name = patient["full_name"]
+
+        all_assessments = get_patient_assessments(target_patient_id)
+        with get_connection() as connection:
+            existing_count = int(
+                connection.execute(
+                    "SELECT COUNT(*) FROM dialysis_sessions WHERE patient_id = ?",
+                    (target_patient_id,),
+                ).fetchone()[0]
+            )
+        dialysis_info = get_patient_dialysis_status(all_assessments, existing_count)
+        if not dialysis_info["needs_dialysis"]:
+            raise HTTPException(
+                status_code=403,
+                detail="Only Stage G5 / ESRD patients can log dialysis sessions.",
+            )
+    elif role == "doctor":
+        if not payload.patient_id:
+            raise HTTPException(status_code=422, detail="patient_id is required for doctors.")
+        with get_connection() as connection:
+            row = connection.execute(
+                "SELECT id, full_name FROM patients WHERE id = ?",
+                (payload.patient_id,),
+            ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Patient not found.")
+        target_patient_id = row["id"]
+        target_patient_name = row["full_name"]
+    else:
+        raise HTTPException(status_code=403, detail="Unauthorized role.")
+
+    duration_minutes = int(round(payload.duration_hours * 60))
+    now = utc_now()
+
+    with get_connection() as connection:
+        cursor = connection.execute(
+            """
+            INSERT INTO dialysis_sessions
+                (patient_id, session_at, duration_minutes, modality,
+                 pre_weight_kg, post_weight_kg, blood_pressure, feeling,
+                 created_by_user_id, status, notes, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'completed', ?, ?)
+            """,
+            (
+                target_patient_id,
+                payload.date,
+                duration_minutes,
+                payload.modality,
+                payload.pre_weight_kg,
+                payload.post_weight_kg,
+                payload.blood_pressure,
+                payload.feeling,
+                current_user["id"],
+                payload.notes.strip(),
+                now,
+            ),
+        )
+        new_id = int(cursor.lastrowid)
+
+    return {
+        "id": str(new_id),
+        "patientId": str(target_patient_id),
+        "patientName": target_patient_name,
+        "date": payload.date[:10],
+        "modality": payload.modality,
+        "durationHours": round(duration_minutes / 60.0, 1),
+        "preWeightKg": payload.pre_weight_kg,
+        "postWeightKg": payload.post_weight_kg,
+        "bloodPressure": payload.blood_pressure,
+        "feeling": payload.feeling,
+        "notes": payload.notes.strip(),
+    }
+
+
+# =====================================================
 # UNIFIED PREDICTION ROUTE
 # =====================================================
 
@@ -1652,6 +1839,173 @@ def predict_full_assessment(
         "saved_all_models": len(failed_models) == 0,
         "warnings": failed_models,
     }
+
+
+# =====================================================
+# SINGLE PREDICTION ENDPOINTS
+# =====================================================
+
+@app.post("/api/predict/patient")
+def predict_patient(
+    patient: PatientFeatures,
+    current_user=Depends(get_current_user),
+):
+    check_model("model1")
+    patient_profile = get_authenticated_patient(current_user)
+    update_patient_demographics(patient_profile["id"], age=int(round(patient.age)))
+
+    try:
+        values = patient.model_dump(exclude={"patient_id"})
+        values = encode_model1_categories(values)
+        row = make_feature_row(values, MODEL1_FEATURES)
+
+        model = models["model1"]
+        prediction = int(model.predict(row)[0])
+        probability = positive_probability(model, row)
+
+        result = {
+            "model": "CKD Classification",
+            "task": "CKD Classification",
+            "prediction": prediction,
+            "class_label": "CKD" if prediction == 1 else "Non-CKD",
+            "probability_ckd": probability,
+        }
+
+        persist_assessment(
+            "model1_uci_ckd",
+            "CKD Classification",
+            values,
+            result,
+            patient_id=patient_profile["id"],
+            user_id=current_user["id"],
+        )
+
+        return result
+
+    except HTTPException:
+        raise
+
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+@app.post("/api/predict/survival")
+def predict_survival(
+    patient: SurvivalFeatures,
+    current_user=Depends(get_current_user),
+):
+    check_model("model2")
+    patient_profile = get_authenticated_patient(current_user)
+    update_patient_demographics(
+        patient_profile["id"],
+        age=int(round(patient.AgeBaseline)),
+        gender=format_gender_label(patient.Gender),
+    )
+
+    try:
+        artifact = models["model2"]
+        cph_model = artifact["cph_model"]
+        imputer = artifact["imputer"]
+
+        values = patient.model_dump(exclude={"patient_id", "months"})
+        months = patient.months
+
+        row = make_feature_row(values, MODEL2_FEATURES)
+        imputed_values = imputer.transform(row)
+        imputed_row = pd.DataFrame(imputed_values, columns=MODEL2_FEATURES)
+
+        survival_function = cph_model.predict_survival_function(
+            imputed_row,
+            times=[months],
+        )
+
+        survival_probability = float(survival_function.iloc[0, 0])
+        event_probability = 1.0 - survival_probability
+        stage, stage_label = get_ckd_stage_from_egfr(values.get("eGFRBaseline"))
+
+        result = {
+            "model": "Disease Progression & Follow-up",
+            "task": "Cox Survival Analysis",
+            "months": months,
+            "survival_probability": survival_probability,
+            "event_probability": event_probability,
+            "event_name": "EventCKD35",
+            "ckd_stage": stage,
+            "ckd_stage_label": stage_label,
+        }
+
+        persist_assessment(
+            "model2_survival",
+            "Cox Survival Analysis",
+            {**values, "months": months},
+            result,
+            patient_id=patient_profile["id"],
+            user_id=current_user["id"],
+        )
+
+        return result
+
+    except HTTPException:
+        raise
+
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+@app.post("/api/predict/esrd")
+def predict_esrd(
+    patient: ESRDFeatures,
+    current_user=Depends(get_current_user),
+):
+    check_model("model3")
+    patient_profile = get_authenticated_patient(current_user)
+    update_patient_demographics(
+        patient_profile["id"],
+        age=int(round(patient.age)),
+        gender=format_gender_label(patient.gender),
+    )
+
+    try:
+        artifact = models["model3"]
+        model = artifact["pipeline"]
+        features = artifact.get("features", MODEL3_FEATURES)
+
+        values = patient.model_dump(exclude={"patient_id"})
+        row = make_feature_row(values, features)
+
+        prediction = int(model.predict(row)[0])
+        probability = positive_probability(model, row)
+        class_label = "ESRD" if prediction == 1 else "Non-ESRD"
+        dial_status, dial_label = get_dialysis_status_from_esrd(
+            probability, class_label, values.get("egfr")
+        )
+
+        result = {
+            "model": "Dialysis / ESRD Risk Follow-up",
+            "task": "ESRD / Dialysis Risk Classification",
+            "prediction": prediction,
+            "class_label": class_label,
+            "probability_esrd": probability,
+            "dialysis_status": dial_status,
+            "dialysis_status_label": dial_label,
+        }
+
+        persist_assessment(
+            "model3_esrd",
+            "ESRD / Dialysis Risk Classification",
+            values,
+            result,
+            patient_id=patient_profile["id"],
+            user_id=current_user["id"],
+        )
+
+        return result
+
+    except HTTPException:
+        raise
+
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
 
 
 # =====================================================
