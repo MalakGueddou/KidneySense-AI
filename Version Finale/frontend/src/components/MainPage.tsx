@@ -8,7 +8,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import type { UserSession } from '../types';
-export const BILATERAL_KIDNEYS_IMAGE_URL = "/src/assets/images/bilateral_kidneys_3d_1798337391286.jpg";
+export const BILATERAL_KIDNEYS_IMAGE_URL = "/src/assets/images/kidneys_pair_transparent.png";
 
 interface MainPageProps {
   session: UserSession | null;
@@ -180,7 +180,7 @@ export function MainPage({
                 alt="Photorealistic pair of two human kidneys with adrenal glands, renal vessels, and ureters"
                 referrerPolicy="no-referrer"
                 onClick={() => handleGo(activeItem.target)}
-                className="relative z-10 w-full max-w-[230px] sm:max-w-[360px] md:max-w-[420px] lg:max-w-[460px] xl:max-w-[480px] h-auto object-contain select-none cursor-pointer transition-transform duration-500 ease-out group-hover:scale-[1.035] group-hover:-translate-y-1 group-hover:drop-shadow-[0_18px_28px_rgba(30,78,104,0.16)]"
+                className="relative z-10 w-full max-w-[300px] sm:max-w-[430px] md:max-w-[500px] lg:max-w-[560px] xl:max-w-[620px] h-auto object-contain select-none cursor-pointer transition-transform duration-500 ease-out group-hover:scale-[1.035] group-hover:-translate-y-1 group-hover:drop-shadow-[0_18px_28px_rgba(30,78,104,0.16)]"
               />
 
               {/* Clean dynamic floating pointer label */}
